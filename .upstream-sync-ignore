@@ -5,6 +5,9 @@
 .github/workflows/ci.yaml
 .github/workflows/bundle-check.yaml
 
+# Dependency updates are made upstream (via Dependabot there) and synced here.
+.github/dependabot.yml
+
 # Downstream sync, repository governance, and code review tooling files.
 .upstream-sync-ignore
 hack/upstream-sync.sh
