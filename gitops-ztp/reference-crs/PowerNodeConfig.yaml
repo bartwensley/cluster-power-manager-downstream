@@ -7,16 +7,20 @@ metadata:
   annotations:
     ran.openshift.io/ztp-deploy-wave: "6"
 spec:
-  # Example value, documented here for reference; it is never applied.
+  # Example value, documented here for reference.
   sharedPowerProfile: shared
-  # Placeholder values, documented here for reference; they are never applied.
+  # Placeholder selector that matches no node. The patch in cpm.yaml replaces it;
+  # see PowerProfile.yaml for the matchExpressions form shown below.
   nodeSelector:
     labelSelector:
       matchLabels:
         key: value
+      # matchExpressions:
+      #   - key: cpm-hardware-class
+      #     operator: In
+      #     values: ["arch-vendor"]
   # The reserved CPUs are set per hardware class by the patch in cpm.yaml, from
-  # cpm-hardware-types-configmap. They must not be present here: the patch
-  # cannot replace a list with a templated string. For reference:
+  # cpm-hardware-types-configmap. For reference:
   #   reservedCPUs:
   #     - cores:
   #         - 0

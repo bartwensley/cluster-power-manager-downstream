@@ -34,6 +34,9 @@ policyDefaults:
 policies:
   # We consider one placeholder class: arch-vendor.
   # The class comes from the node label "cpm-hardware-class".
+  # To add a class, repeat the shared profile, performance profile and
+  # PowerNodeConfig entries below with the new class name, and add the class's
+  # entries to cpm-hardware-types-configmap.
   - name: cpm-olm-install
     policyAnnotations:
       ran.openshift.io/ztp-deploy-wave: "2"
@@ -46,11 +49,6 @@ policies:
       ran.openshift.io/ztp-deploy-wave: "2"
     manifests:
       - path: reference-crs/CpmOperatorStatus.yaml
-  - name: cpm-node-labels
-    policyAnnotations:
-      ran.openshift.io/ztp-deploy-wave: "3"
-    manifests:
-      - path: reference-crs/PowerNodeLabel.yaml
   - name: cpm-power-config
     policyAnnotations:
       ran.openshift.io/ztp-deploy-wave: "4"
@@ -63,38 +61,29 @@ policies:
       - path: reference-crs/PowerProfileShared.yaml
         # mustonlyhave makes the live spec match exactly.
         complianceType: mustonlyhave
+        # The values come from cpm-hardware-types-configmap. Field notes are in PowerProfile.yaml.
         patches:
           - metadata:
               name: shared-arch-vendor
             spec:
-              pstates:
-                min: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-pstates-min" | toLiteral hub}}'
-                max: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-pstates-max" | toLiteral hub}}'
-                epp: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-pstates-epp" hub}}'
-                governor: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-pstates-governor" hub}}'
+              pstates: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-pstates" | toLiteral hub}}'
+              cstates: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-cstates" | toLiteral hub}}'
               nodeSelector:
-                labelSelector:
-                  $patch: replace
-                  matchLabels: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-node-selector" | toLiteral hub}}'
-      - path: reference-crs/PowerProfilePerformance.yaml
+                $patch: replace
+                labelSelector: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-shared-node-selector" | toLiteral hub}}'
+      - path: reference-crs/PowerProfile.yaml
         # See the complianceType note on the shared profile entry above.
         complianceType: mustonlyhave
         patches:
           - metadata:
               name: performance-arch-vendor
             spec:
-              pstates:
-                min: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-pstates-min" | toLiteral hub}}'
-                max: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-pstates-max" | toLiteral hub}}'
-                epp: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-pstates-epp" hub}}'
-                governor: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-pstates-governor" hub}}'
-              cstates:
-                $patch: replace
-                names: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-cstates-names" | toLiteral hub}}'
+              pstates: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-pstates" | toLiteral hub}}'
+              cstates: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-cstates" | toLiteral hub}}'
+              cpuCapacity: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-cpu-capacity" | toLiteral hub}}'
               nodeSelector:
-                labelSelector:
-                  $patch: replace
-                  matchLabels: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-node-selector" | toLiteral hub}}'
+                $patch: replace
+                labelSelector: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-performance-node-selector" | toLiteral hub}}'
   - name: cpm-power-node-config
     policyAnnotations:
       ran.openshift.io/ztp-deploy-wave: "6"
@@ -110,11 +99,10 @@ policies:
               name: shared-config-arch-vendor
             spec:
               sharedPowerProfile: shared-arch-vendor
-              reservedCPUs: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-power-node-config-reserved-cpus" | toLiteral hub}}'
+              reservedCPUs: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-reserved-cpus" | toLiteral hub}}'
               nodeSelector:
-                labelSelector:
-                  $patch: replace
-                  matchLabels: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-power-node-config-node-selector" | toLiteral hub}}'
+                $patch: replace
+                labelSelector: '{{hub fromConfigMap "" "cpm-hardware-types-configmap" "arch-vendor-power-node-config-node-selector" | toLiteral hub}}'
   - name: cpm-power-node-state-validator
     policyAnnotations:
       ran.openshift.io/ztp-deploy-wave: "10000"
