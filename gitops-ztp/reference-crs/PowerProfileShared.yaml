@@ -1,0 +1,33 @@
+---
+apiVersion: power.cluster-power-manager.github.io/v1alpha1
+kind: PowerProfile
+metadata:
+  name: shared
+  namespace: power-manager
+  annotations:
+    ran.openshift.io/ztp-deploy-wave: "5"
+spec:
+  shared: true
+  # Placeholder selector that matches no node. The patch in cpm.yaml replaces it;
+  # see PowerProfile.yaml for the matchExpressions form shown below.
+  nodeSelector:
+    labelSelector:
+      matchLabels:
+        key: value
+      # matchExpressions:
+      #   - key: cpm-hardware-class
+      #     operator: In
+      #     values: ["arch-vendor"]
+  # Tuning fields are commented out; see PowerProfile.yaml.
+  # pstates:
+  #   min: "0%"
+  #   max: "0%"
+  #   epp: "power"
+  #   governor: "powersave"
+  # cstates:
+  #   names:
+  #     C1: false
+  #     C6: false
+  #     POLL: true
+  #   maxLatencyUs: 10
+  # cpuCapacity: "75%"

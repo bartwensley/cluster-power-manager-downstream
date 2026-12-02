@@ -15,3 +15,6 @@ hack/upstream-sync_test.sh
 OWNERS
 OWNERS_ALIASES
 .coderabbit.yaml
+
+# Downstream-only GitOps/ZTP policies.
+gitops-ztp/

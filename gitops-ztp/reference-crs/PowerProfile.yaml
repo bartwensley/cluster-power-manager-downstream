@@ -1,0 +1,56 @@
+---
+apiVersion: power.cluster-power-manager.github.io/v1alpha1
+kind: PowerProfile
+metadata:
+  name: profile
+  namespace: power-manager
+  annotations:
+    ran.openshift.io/ztp-deploy-wave: "5"
+spec:
+  # A generic PowerProfile. No tuning is set here: every tuning field is
+  # commented out and optional. The values are set in the class's pstates and
+  # cstates entries of cpm-hardware-types-configmap, which the patches in
+  # cpm.yaml read; unset fields keep the defaults noted below.
+  #
+  # Other PowerProfile fields, such as cpuScalingPolicy, are not shown. To use them,
+  # add them here and set them in the cpm.yaml patch; see the PowerProfile CRD for
+  # their constraints.
+  #
+  # Placeholder selector, never applied: the patch in cpm.yaml replaces it. An
+  # empty selector would match all nodes, so this one deliberately matches none.
+  # The patch sets matchLabels, matchExpressions or both; a node must satisfy all
+  # requirements. The commented lines show the matchExpressions form.
+  nodeSelector:
+    labelSelector:
+      matchLabels:
+        key: value
+      # matchExpressions:
+      #   - key: cpm-hardware-class
+      #     operator: In
+      #     values: ["arch-vendor"]
+  # pstates:
+  #   # CPU frequency range, in MHz or as a percentage of the CPU's own range (for
+  #   # example "50%"). Use the same type for both. Unset: the CPU's own minimum
+  #   # and maximum.
+  #   min: 1000
+  #   max: 3500
+  #   # One of: performance, balance_performance, balance_power, power. Ignored
+  #   # with an error logged when the node does not support EPP. Unset: not set.
+  #   epp: "performance"
+  #   # The available governors depend on the node's scaling driver. Default:
+  #   # powersave.
+  #   governor: "performance"
+  # # Use either `names` or `maxLatencyUs`, not both. Unset: each C-state keeps its
+  # # platform default.
+  # cstates:
+  #   # C-state name: enabled (true) or disabled (false). States not listed keep
+  #   # their default.
+  #   names:
+  #     C1: false
+  #     C6: false
+  #     POLL: true
+  #   # Or disable every C-state whose latency is above this value, in microseconds.
+  #   maxLatencyUs: 10
+  # # Number of CPUs that pods can request through this profile's extended resource,
+  # # as a number or a percentage of the node's CPUs (rounded down). Unset: 100%.
+  # cpuCapacity: "75%"
