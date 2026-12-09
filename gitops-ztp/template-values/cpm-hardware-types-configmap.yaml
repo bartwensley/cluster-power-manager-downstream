@@ -1,0 +1,29 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cpm-hardware-types-configmap
+  namespace: ztp-cpm
+data:
+  # arch-vendor configuration
+  # PLACEHOLDER: rename arch-vendor to a name for your hardware class.
+  # These are examples. Update them to match what each hardware platform supports.
+  # Each value is JSON. Leave a field out to keep its default; see the source CRs.
+  # PowerProfileShared.yaml spec.nodeSelector.labelSelector
+  arch-vendor-shared-node-selector: '{"matchExpressions": [{"key": "cpm-hardware-class", "operator": "In", "values": ["arch-vendor"]}]}'
+  # PowerProfileShared.yaml spec.pstates
+  arch-vendor-shared-pstates: '{"min": "0%", "max": "0%", "epp": "power", "governor": "powersave"}'
+  # PowerProfileShared.yaml spec.cstates
+  arch-vendor-shared-cstates: '{"names": {"C1": true, "C1E": true, "C6": true}}'
+  # PowerProfile.yaml spec.nodeSelector.labelSelector, for the performance profile
+  arch-vendor-performance-node-selector: '{"matchLabels": {"cpm-hardware-class": "arch-vendor"}}'
+  # PowerProfile.yaml spec.pstates, for the performance profile
+  arch-vendor-performance-pstates: '{"min": 3000, "max": 3500, "epp": "performance", "governor": "performance"}'
+  # PowerProfile.yaml spec.cstates, for the performance profile
+  arch-vendor-performance-cstates: '{"maxLatencyUs": 100}'
+  # PowerProfile.yaml spec.cpuCapacity, for the performance profile
+  arch-vendor-performance-cpu-capacity: '"75%"'
+  # PowerNodeConfig.yaml spec.nodeSelector.labelSelector
+  arch-vendor-power-node-config-node-selector: '{"matchLabels": {"cpm-hardware-class": "arch-vendor"}}'
+  # PowerNodeConfig.yaml spec.reservedCPUs
+  arch-vendor-reserved-cpus: '[{"cores": [0, 1], "powerProfile": "performance-arch-vendor"}]'

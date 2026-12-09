@@ -1,0 +1,20 @@
+# Paths intentionally owned or excluded by the downstream repository.
+# An upstream PR is skipped only when every changed path matches this file.
+
+# GitHub Actions CI will be replaced by downstream Prow jobs.
+.github/workflows/ci.yaml
+.github/workflows/bundle-check.yaml
+
+# Dependency updates are made upstream (via Dependabot there) and synced here.
+.github/dependabot.yml
+
+# Downstream sync, repository governance, and code review tooling files.
+.upstream-sync-ignore
+hack/upstream-sync.sh
+hack/upstream-sync_test.sh
+OWNERS
+OWNERS_ALIASES
+.coderabbit.yaml
+
+# Downstream-only GitOps/ZTP policies.
+gitops-ztp/
