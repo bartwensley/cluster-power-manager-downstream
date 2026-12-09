@@ -76,5 +76,5 @@ type PowerNodeConfigList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&PowerNodeConfig{}, &PowerNodeConfigList{})
+	register(&PowerNodeConfig{}, &PowerNodeConfigList{})
 }

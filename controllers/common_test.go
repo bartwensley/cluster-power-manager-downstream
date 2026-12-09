@@ -15,6 +15,7 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -112,20 +113,24 @@ func Test_addPowerNodeStatusProfileEntry(t *testing.T) {
 		},
 	}
 
-	// buildMockClient creates a fake client whose SubResourcePatch captures the
-	// patched object into capturedPatch and returns patchErr.
+	// buildMockClient creates a fake client whose SubResourceApply captures the
+	// applied object into capturedPatch and returns patchErr.
 	buildMockClient := func(ctx context.Context, capturedPatch *powerv1alpha1.PowerNodeState, patchErr error) client.Client {
 		clientMockObj := mock.Mock{}
 		clientFuncs := interceptor.Funcs{
-			SubResourcePatch: func(ctx context.Context, client client.Client, subResourceName string, obj client.Object, patch client.Patch, opts ...client.SubResourcePatchOption) error {
-				if pns, ok := obj.(*powerv1alpha1.PowerNodeState); ok {
-					*capturedPatch = *pns
+			SubResourceApply: func(ctx context.Context, client client.Client, subResourceName string, obj runtime.ApplyConfiguration, opts ...client.SubResourceApplyOption) error {
+				data, err := json.Marshal(obj)
+				if err != nil {
+					return err
 				}
-				return clientMockObj.MethodCalled("SubResourcePatch", ctx, client, subResourceName, obj, patch, opts).Error(0)
+				if err := json.Unmarshal(data, capturedPatch); err != nil {
+					return err
+				}
+				return clientMockObj.MethodCalled("SubResourceApply", ctx, client, subResourceName, obj, opts).Error(0)
 			},
 		}
 		mockClient := fakeClient.NewClientBuilder().WithInterceptorFuncs(clientFuncs).Build()
-		clientMockObj.On("SubResourcePatch", ctx, mock.Anything, "status", mock.Anything, mock.Anything, mock.Anything).Return(patchErr)
+		clientMockObj.On("SubResourceApply", ctx, mock.Anything, "status", mock.Anything, mock.Anything).Return(patchErr)
 		return mockClient
 	}
 

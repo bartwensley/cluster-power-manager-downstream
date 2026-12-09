@@ -116,7 +116,7 @@ metadata:
         }
       ]
     capabilities: Basic Install
-    createdAt: "2026-11-13T17:58:16Z"
+    createdAt: "2026-12-09T15:30:16Z"
     operators.operatorframework.io/builder: operator-sdk-v1.42.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
   name: cluster-power-manager.v5.1.0

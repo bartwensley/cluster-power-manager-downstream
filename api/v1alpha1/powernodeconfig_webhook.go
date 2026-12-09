@@ -19,13 +19,11 @@ import (
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
@@ -37,7 +35,7 @@ import (
 
 var powernodeconfiglog = logf.Log.WithName("powernodeconfig-webhook")
 
-// powerNodeConfigValidator implements admission.CustomValidator for PowerNodeConfig.
+// powerNodeConfigValidator implements admission.Validator for PowerNodeConfig.
 type powerNodeConfigValidator struct {
 	Client    client.Client
 	Namespace string
@@ -45,20 +43,15 @@ type powerNodeConfigValidator struct {
 
 // SetupPowerNodeConfigWebhookWithManager registers the validating webhook for PowerNodeConfig.
 func SetupPowerNodeConfigWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr).
-		For(&PowerNodeConfig{}).
+	return ctrl.NewWebhookManagedBy(mgr, &PowerNodeConfig{}).
 		WithValidator(&powerNodeConfigValidator{Client: mgr.GetClient(), Namespace: GetCPMNamespace()}).
 		Complete()
 }
 
-var _ webhook.CustomValidator = &powerNodeConfigValidator{}
+var _ admission.Validator[*PowerNodeConfig] = &powerNodeConfigValidator{}
 
-// ValidateCreate implements admission.CustomValidator.
-func (v *powerNodeConfigValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	config, ok := obj.(*PowerNodeConfig)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerNodeConfig, got %T", obj)
-	}
+// ValidateCreate implements admission.Validator.
+func (v *powerNodeConfigValidator) ValidateCreate(ctx context.Context, config *PowerNodeConfig) (admission.Warnings, error) {
 	powernodeconfiglog.Info("validating create", "name", config.Name)
 	if err := validateNamespace(config.Namespace, v.Namespace, "PowerNodeConfig"); err != nil {
 		return nil, apierrors.NewInvalid(
@@ -68,18 +61,14 @@ func (v *powerNodeConfigValidator) ValidateCreate(ctx context.Context, obj runti
 	return v.validateCreateOrUpdate(ctx, config)
 }
 
-// ValidateUpdate implements admission.CustomValidator.
-func (v *powerNodeConfigValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	config, ok := newObj.(*PowerNodeConfig)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerNodeConfig, got %T", newObj)
-	}
+// ValidateUpdate implements admission.Validator.
+func (v *powerNodeConfigValidator) ValidateUpdate(ctx context.Context, _, config *PowerNodeConfig) (admission.Warnings, error) {
 	powernodeconfiglog.Info("validating update", "name", config.Name)
 	return v.validateCreateOrUpdate(ctx, config)
 }
 
-// ValidateDelete implements admission.CustomValidator.
-func (v *powerNodeConfigValidator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
+// ValidateDelete implements admission.Validator.
+func (v *powerNodeConfigValidator) ValidateDelete(ctx context.Context, obj *PowerNodeConfig) (admission.Warnings, error) {
 	return nil, nil
 }
 

@@ -207,8 +207,7 @@ func applyNodeInfo(t *testing.T, cl client.Client, pnsName string) {
 			},
 		},
 	}
-	err := cl.Status().Patch(context.TODO(), patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerPowerConfigController), client.ForceOwnership)
+	err := applyPowerNodeStateStatus(context.TODO(), cl, patchNodeState, FieldOwnerPowerConfigController)
 	require.NoError(t, err)
 }
 

@@ -314,8 +314,7 @@ func (r *UncoreReconciler) updateUncoreInPowerNodeState(
 		},
 	}
 
-	if err := r.Status().Patch(ctx, patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerUncoreController), client.ForceOwnership); err != nil {
+	if err := applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, FieldOwnerUncoreController); err != nil {
 		if errors.IsNotFound(err) {
 			return fmt.Errorf("PowerNodeState %s not found, requeueing", powerNodeStateName)
 		}
@@ -346,8 +345,7 @@ func (r *UncoreReconciler) removeUncoreFromPowerNodeState(ctx context.Context, n
 		},
 	}
 
-	if err := r.Status().Patch(ctx, patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerUncoreController), client.ForceOwnership); err != nil {
+	if err := applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, FieldOwnerUncoreController); err != nil {
 		if errors.IsNotFound(err) {
 			logger.V(5).Info("PowerNodeState not found, nothing to remove")
 			return nil

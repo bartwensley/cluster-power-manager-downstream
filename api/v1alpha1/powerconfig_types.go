@@ -61,5 +61,5 @@ type PowerConfigList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&PowerConfig{}, &PowerConfigList{})
+	register(&PowerConfig{}, &PowerConfigList{})
 }

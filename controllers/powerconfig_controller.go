@@ -255,8 +255,7 @@ func (r *PowerConfigReconciler) applyNodeInfo(ctx context.Context, node *corev1.
 		},
 	}
 
-	if err := r.Status().Patch(ctx, patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerPowerConfigController), client.ForceOwnership); err != nil {
+	if err := applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, FieldOwnerPowerConfigController); err != nil {
 		logger.Error(err, "failed to apply NodeInfo to PowerNodeState", "powerNodeState", powerNodeStateName)
 		return err
 	}

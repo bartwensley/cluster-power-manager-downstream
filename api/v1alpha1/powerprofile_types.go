@@ -189,5 +189,5 @@ type PowerProfileList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&PowerProfile{}, &PowerProfileList{})
+	register(&PowerProfile{}, &PowerProfileList{})
 }

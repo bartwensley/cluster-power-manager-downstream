@@ -601,7 +601,7 @@ func (r *PowerPodReconciler) applyPowerNodeStateExclusiveStatus(ctx context.Cont
 		},
 	}
 
-	return r.Status().Patch(ctx, patchNodeState, client.Apply, client.FieldOwner(fieldManager), client.ForceOwnership)
+	return applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, fieldManager)
 }
 
 // addPowerNodeStatusExclusiveEntry updates the PowerNodeState status with exclusive CPU pool
