@@ -31,7 +31,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -265,7 +267,20 @@ func applyPowerNodeStateProfilesStatus(ctx context.Context, c client.Client, pow
 		},
 	}
 
-	return c.Status().Patch(ctx, patchNodeState, client.Apply, client.FieldOwner(fieldManager), client.ForceOwnership)
+	return applyPowerNodeStateStatus(ctx, c, patchNodeState, fieldManager)
+}
+
+// applyPowerNodeStateStatus applies the status of the given PowerNodeState using Server-Side Apply,
+// forcing ownership of the fields it sets for fieldManager. The object is sent as unstructured
+// because the API package has no generated apply configurations; as with a typed apply patch,
+// zero-valued fields tagged omitempty are left out and are therefore not claimed by fieldManager.
+func applyPowerNodeStateStatus(ctx context.Context, c client.Client, nodeState *powerv1alpha1.PowerNodeState, fieldManager string) error {
+	u, err := runtime.DefaultUnstructuredConverter.ToUnstructured(nodeState)
+	if err != nil {
+		return fmt.Errorf("failed to convert PowerNodeState %s to unstructured: %w", nodeState.Name, err)
+	}
+	return c.Status().Apply(ctx, client.ApplyConfigurationFromUnstructured(&unstructured.Unstructured{Object: u}),
+		client.FieldOwner(fieldManager), client.ForceOwnership)
 }
 
 // addPowerNodeStatusProfileEntry updates the PowerNodeState CR for a given node with the validation

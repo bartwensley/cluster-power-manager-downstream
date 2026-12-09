@@ -69,5 +69,5 @@ type UncoreList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&Uncore{}, &UncoreList{})
+	register(&Uncore{}, &UncoreList{})
 }

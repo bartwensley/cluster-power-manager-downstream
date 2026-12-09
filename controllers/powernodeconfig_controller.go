@@ -409,8 +409,7 @@ func (r *PowerNodeConfigReconciler) updatePowerNodeStatusPools(
 		},
 	}
 
-	if err := r.Status().Patch(ctx, patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerPowerNodeConfigController), client.ForceOwnership); err != nil {
+	if err := applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, FieldOwnerPowerNodeConfigController); err != nil {
 		if errors.IsNotFound(err) {
 			return fmt.Errorf("PowerNodeState %s not found, requeueing", powerNodeStateName)
 		}
@@ -443,8 +442,7 @@ func (r *PowerNodeConfigReconciler) removePowerNodeStatusPools(ctx context.Conte
 		},
 	}
 
-	if err := r.Status().Patch(ctx, patchNodeState, client.Apply,
-		client.FieldOwner(FieldOwnerPowerNodeConfigController), client.ForceOwnership); err != nil {
+	if err := applyPowerNodeStateStatus(ctx, r.Client, patchNodeState, FieldOwnerPowerNodeConfigController); err != nil {
 		if errors.IsNotFound(err) {
 			logger.V(5).Info("PowerNodeState not found, nothing to remove")
 			return nil

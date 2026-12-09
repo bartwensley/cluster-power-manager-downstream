@@ -56,6 +56,10 @@ func (e *errSubResourceClient) Patch(ctx context.Context, obj client.Object, pat
 	return fmt.Errorf("mock client Patch error")
 }
 
+func (e *errSubResourceClient) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...client.SubResourceApplyOption) error {
+	return fmt.Errorf("mock client Apply error")
+}
+
 type fakePodResourcesClient struct {
 	listResponse *podresourcesapi.ListPodResourcesResponse
 }
@@ -1065,7 +1069,7 @@ func TestPowerPod_Reconcile_PodClientErrs(t *testing.T) {
 				})
 				return mkcl
 			},
-			clientErr: "client Patch error",
+			clientErr: "client Apply error",
 			podResources: []*podresourcesapi.PodResources{
 				{
 					Name:      "test-pod-1",

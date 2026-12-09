@@ -21,13 +21,11 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
@@ -42,7 +40,7 @@ const podPowerProfileIndex = ".spec.containers.resources.powerProfile"
 
 var powerprofilelog = logf.Log.WithName("powerprofile-webhook")
 
-// powerProfileValidator implements admission.CustomValidator for PowerProfile.
+// powerProfileValidator implements admission.Validator for PowerProfile.
 type powerProfileValidator struct {
 	Client    client.Client
 	Namespace string
@@ -55,8 +53,7 @@ func SetupPowerProfileWebhookWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("setting up pod power profile index: %w", err)
 	}
 
-	return ctrl.NewWebhookManagedBy(mgr).
-		For(&PowerProfile{}).
+	return ctrl.NewWebhookManagedBy(mgr, &PowerProfile{}).
 		WithValidator(&powerProfileValidator{Client: mgr.GetClient(), Namespace: GetCPMNamespace()}).
 		Complete()
 }
@@ -82,14 +79,10 @@ func extractPowerProfiles(obj client.Object) []string {
 	return profiles
 }
 
-var _ webhook.CustomValidator = &powerProfileValidator{}
+var _ admission.Validator[*PowerProfile] = &powerProfileValidator{}
 
-// ValidateCreate implements admission.CustomValidator.
-func (v *powerProfileValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	profile, ok := obj.(*PowerProfile)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerProfile, got %T", obj)
-	}
+// ValidateCreate implements admission.Validator.
+func (v *powerProfileValidator) ValidateCreate(ctx context.Context, profile *PowerProfile) (admission.Warnings, error) {
 	powerprofilelog.Info("validating create", "name", profile.Name)
 	if err := validateNamespace(profile.Namespace, v.Namespace, "PowerProfile"); err != nil {
 		return nil, apierrors.NewInvalid(
@@ -99,16 +92,8 @@ func (v *powerProfileValidator) ValidateCreate(ctx context.Context, obj runtime.
 	return nil, nil
 }
 
-// ValidateUpdate implements admission.CustomValidator.
-func (v *powerProfileValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	oldProfile, ok := oldObj.(*PowerProfile)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerProfile, got %T", oldObj)
-	}
-	newProfile, ok := newObj.(*PowerProfile)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerProfile, got %T", newObj)
-	}
+// ValidateUpdate implements admission.Validator.
+func (v *powerProfileValidator) ValidateUpdate(ctx context.Context, oldProfile, newProfile *PowerProfile) (admission.Warnings, error) {
 	powerprofilelog.Info("validating update", "name", newProfile.Name)
 
 	if oldProfile.Spec.Shared && !newProfile.Spec.Shared {
@@ -122,12 +107,8 @@ func (v *powerProfileValidator) ValidateUpdate(ctx context.Context, oldObj, newO
 	return nil, nil
 }
 
-// ValidateDelete implements admission.CustomValidator.
-func (v *powerProfileValidator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	profile, ok := obj.(*PowerProfile)
-	if !ok {
-		return nil, fmt.Errorf("expected PowerProfile, got %T", obj)
-	}
+// ValidateDelete implements admission.Validator.
+func (v *powerProfileValidator) ValidateDelete(ctx context.Context, profile *PowerProfile) (admission.Warnings, error) {
 	powerprofilelog.Info("validating delete", "name", profile.Name)
 
 	var reasons []string

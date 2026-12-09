@@ -19,13 +19,11 @@ import (
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
@@ -36,7 +34,7 @@ import (
 
 var uncorelog = logf.Log.WithName("uncore-webhook")
 
-// uncoreValidator implements admission.CustomValidator for Uncore.
+// uncoreValidator implements admission.Validator for Uncore.
 type uncoreValidator struct {
 	Client    client.Client
 	Namespace string
@@ -44,20 +42,15 @@ type uncoreValidator struct {
 
 // SetupUncoreWebhookWithManager registers the validating webhook for Uncore.
 func SetupUncoreWebhookWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewWebhookManagedBy(mgr).
-		For(&Uncore{}).
+	return ctrl.NewWebhookManagedBy(mgr, &Uncore{}).
 		WithValidator(&uncoreValidator{Client: mgr.GetClient(), Namespace: GetCPMNamespace()}).
 		Complete()
 }
 
-var _ webhook.CustomValidator = &uncoreValidator{}
+var _ admission.Validator[*Uncore] = &uncoreValidator{}
 
-// ValidateCreate implements admission.CustomValidator.
-func (v *uncoreValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	uncore, ok := obj.(*Uncore)
-	if !ok {
-		return nil, fmt.Errorf("expected Uncore, got %T", obj)
-	}
+// ValidateCreate implements admission.Validator.
+func (v *uncoreValidator) ValidateCreate(ctx context.Context, uncore *Uncore) (admission.Warnings, error) {
 	uncorelog.Info("validating create", "name", uncore.Name)
 	if err := validateNamespace(uncore.Namespace, v.Namespace, "Uncore"); err != nil {
 		return nil, apierrors.NewInvalid(
@@ -67,18 +60,14 @@ func (v *uncoreValidator) ValidateCreate(ctx context.Context, obj runtime.Object
 	return v.validateCreateOrUpdate(ctx, uncore)
 }
 
-// ValidateUpdate implements admission.CustomValidator.
-func (v *uncoreValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	uncore, ok := newObj.(*Uncore)
-	if !ok {
-		return nil, fmt.Errorf("expected Uncore, got %T", newObj)
-	}
+// ValidateUpdate implements admission.Validator.
+func (v *uncoreValidator) ValidateUpdate(ctx context.Context, _, uncore *Uncore) (admission.Warnings, error) {
 	uncorelog.Info("validating update", "name", uncore.Name)
 	return v.validateCreateOrUpdate(ctx, uncore)
 }
 
-// ValidateDelete implements admission.CustomValidator.
-func (v *uncoreValidator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
+// ValidateDelete implements admission.Validator.
+func (v *uncoreValidator) ValidateDelete(ctx context.Context, obj *Uncore) (admission.Warnings, error) {
 	return nil, nil
 }
 

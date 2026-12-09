@@ -42,7 +42,7 @@ func createConfigReconcilerObject(objs []client.Object) (*PowerConfigReconciler,
 	}
 	// Create a fake client to mock API calls.
 	cl := fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).
-		WithStatusSubresource(&powerv1alpha1.PowerConfig{}).Build()
+		WithStatusSubresource(&powerv1alpha1.PowerConfig{}, &powerv1alpha1.PowerNodeState{}).Build()
 
 	state := state.NewPowerNodeData()
 

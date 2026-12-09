@@ -26,7 +26,7 @@ type PowerNodeStateSpec struct {
 
 // PowerNodeStateStatus defines the observed state of PowerNodeState.
 // Each field is owned by a specific controller using Server-Side Apply (SSA).
-// IMPORTANT: All status updates to PowerNodeState MUST use SSA (client.Apply).
+// IMPORTANT: All status updates to PowerNodeState MUST use SSA (Status().Apply).
 // Non-SSA updates (Status().Update or MergePatch) will break field ownership
 // tracking and cause incorrect pruning behavior.
 type PowerNodeStateStatus struct {
@@ -204,5 +204,5 @@ type PowerNodeStateList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&PowerNodeState{}, &PowerNodeStateList{})
+	register(&PowerNodeState{}, &PowerNodeStateList{})
 }

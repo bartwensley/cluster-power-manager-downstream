@@ -12,7 +12,7 @@ HELM_VERSION := $(shell echo $(HELM_CHART) | cut -d "v" -f2)
 CONTROLLER_GEN_VERSION ?= v0.21.0
 
 # KUSTOMIZE_VERSION defines the kustomize version to download from go modules.
-KUSTOMIZE_VERSION ?= v5@v5.7.1
+KUSTOMIZE_VERSION ?= v5.7.1
 
 # OPERATOR_SDK_VERSION defines the operator-sdk version to download from GitHub releases.
 OPERATOR_SDK_VERSION ?= 1.42.0
@@ -23,9 +23,12 @@ OPM_VERSION ?= v1.52.0
 # GOLANGCI_LINT_VERSION defines the golangci-lint version to download.
 GOLANGCI_LINT_VERSION ?= v2.12.2
 
-# ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-ENVTEST_K8S_VERSION ?= 1.32.0
-ENVTEST_VERSION ?= release-0.21
+# ENVTEST_VERSION is the setup-envtest version, taken from the controller-runtime version in go.mod.
+ENVTEST_VERSION ?= $(or $(call gomodver,sigs.k8s.io/controller-runtime),$(error Set ENVTEST_VERSION manually: no sigs.k8s.io/controller-runtime version found in go.mod))
+
+# ENVTEST_K8S_VERSION is the Kubernetes minor version (e.g. 1.37) of the API server binaries used by
+# envtest, taken from the k8s.io/api version in go.mod. setup-envtest uses the newest patch release.
+ENVTEST_K8S_VERSION ?= $(or $(shell printf '%s' '$(call gomodver,k8s.io/api)' | sed -nE 's/^v?[0-9]+\.([0-9]+).*/1.\1/p'),$(error Set ENVTEST_K8S_VERSION manually: no k8s.io/api version found in go.mod))
 
 # used to detemine if certain targets should build for openshift
 OCP ?= false
@@ -74,64 +77,66 @@ OPM ?= $(LOCALBIN)/opm
 GOLANGCI_LINT ?= $(LOCALBIN)/golangci-lint
 
 .PHONY: kubectl
-kubectl: $(KUBECTL) ## Use envtest to download kubectl
-$(KUBECTL): $(LOCALBIN) envtest
-	@if [ ! -f $(KUBECTL) ] || ! $(KUBECTL) version 2>/dev/null | grep -q "Client Version: v$(ENVTEST_K8S_VERSION)$$"; then \
-		KUBEBUILDER_ASSETS=$$($(ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path); \
-		ln -sf $${KUBEBUILDER_ASSETS}/kubectl $(KUBECTL); \
+kubectl: envtest ## Link kubectl from the envtest binaries for ENVTEST_K8S_VERSION.
+	@assets="$$($(ENVTEST) use -i $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path 2>/dev/null || \
+		$(ENVTEST) use $(ENVTEST_K8S_VERSION) --bin-dir $(LOCALBIN) -p path)" && \
+	if [ "$$(readlink -- "$(KUBECTL)" 2>/dev/null)" != "$$assets/kubectl" ]; then \
+		ln -sf "$$assets/kubectl" "$(KUBECTL)"; \
 	fi
 
 .PHONY: kustomize
-kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary. If wrong version is installed, it will be removed before downloading.
-$(KUSTOMIZE): $(LOCALBIN)
-	@if test -x $(KUSTOMIZE) && ! $(KUSTOMIZE) version 2>/dev/null | grep -q "$(KUSTOMIZE_VERSION)"; then \
-		echo "$(KUSTOMIZE) version is not expected $(KUSTOMIZE_VERSION). Removing it before installing."; \
-		rm -rf $(KUSTOMIZE); \
-	fi
-	@if [ ! -f $(KUSTOMIZE) ]; then \
-		echo "Downloading kustomize..." ;\
-		GOBIN=$(LOCALBIN) GO111MODULE=on go install sigs.k8s.io/kustomize/kustomize/$(KUSTOMIZE_VERSION) ;\
-		echo "kustomize downloaded successfully." ;\
-	fi
+kustomize: | $(LOCALBIN) ## Download kustomize locally if necessary.
+	$(call go-install-tool,$(KUSTOMIZE),sigs.k8s.io/kustomize/kustomize/v5,$(KUSTOMIZE_VERSION))
 
 .PHONY: controller-gen
-controller-gen: $(CONTROLLER_GEN) ## Download controller-gen locally if necessary. If wrong version is installed, it will be removed before downloading.
-$(CONTROLLER_GEN): $(LOCALBIN)
-	@if test -x $(CONTROLLER_GEN) && ! $(CONTROLLER_GEN) --version 2>/dev/null | grep -q "$(CONTROLLER_GEN_VERSION)"; then \
-		echo "$(CONTROLLER_GEN) version is not expected $(CONTROLLER_GEN_VERSION). Removing it before installing."; \
-		rm -rf $(CONTROLLER_GEN); \
-	fi
-	@if [ ! -f $(CONTROLLER_GEN) ]; then \
-		echo "Downloading controller-gen..." ;\
-		GOBIN=$(LOCALBIN) GOFLAGS="-mod=mod" GOTOOLCHAIN=auto go install sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION) ;\
-		echo "controller-gen downloaded successfully." ;\
-	fi
+controller-gen: | $(LOCALBIN) ## Download controller-gen locally if necessary.
+	$(call go-install-tool,$(CONTROLLER_GEN),sigs.k8s.io/controller-tools/cmd/controller-gen,$(CONTROLLER_GEN_VERSION),GOTOOLCHAIN=auto)
 
 .PHONY: envtest
-envtest: $(ENVTEST) ## Download envtest-setup locally if necessary.
-$(ENVTEST): $(LOCALBIN)
-	@if test -x $(ENVTEST) && ! $(ENVTEST) version 2>/dev/null | grep -q "$(ENVTEST_VERSION)"; then \
-		echo "$(ENVTEST) version is not expected $(ENVTEST_VERSION). Removing it before installing."; \
-		rm -rf $(ENVTEST); \
-	fi
-	@if [ ! -f $(ENVTEST) ]; then \
-		echo "Downloading setup-envtest..." ;\
-		GOFLAGS="-mod=mod" GOBIN=$(LOCALBIN) go install sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION) ;\
-		echo "setup-envtest downloaded successfully." ;\
-	fi
+envtest: | $(LOCALBIN) ## Download setup-envtest locally if necessary.
+	$(call go-install-tool,$(ENVTEST),sigs.k8s.io/controller-runtime/tools/setup-envtest,$(ENVTEST_VERSION))
 
 .PHONY: golangci-lint-download
-golangci-lint-download: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary. If wrong version is installed, it will be removed before downloading.
-$(GOLANGCI_LINT): $(LOCALBIN)
-	@if test -x $(GOLANGCI_LINT) && ! $(GOLANGCI_LINT) version 2>/dev/null | grep -q "$(subst v,,$(GOLANGCI_LINT_VERSION))"; then \
-		echo "$(GOLANGCI_LINT) version is not expected $(GOLANGCI_LINT_VERSION). Removing it before installing."; \
-		rm -rf $(GOLANGCI_LINT); \
-	fi
-	@if [ ! -f $(GOLANGCI_LINT) ]; then \
-		echo "Downloading golangci-lint..." ;\
-		curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(LOCALBIN) $(GOLANGCI_LINT_VERSION) ;\
-		echo "golangci-lint downloaded successfully." ;\
-	fi
+golangci-lint-download: | $(LOCALBIN) ## Download golangci-lint locally if necessary.
+	$(call install-tool,$(GOLANGCI_LINT),$(GOLANGCI_LINT_VERSION),curl -sSfLo "$(GOLANGCI_LINT)-$(GOLANGCI_LINT_VERSION).download/install.sh" https://golangci-lint.run/install.sh ; sh "$(GOLANGCI_LINT)-$(GOLANGCI_LINT_VERSION).download/install.sh" -b "$(GOLANGCI_LINT)-$(GOLANGCI_LINT_VERSION).download" $(GOLANGCI_LINT_VERSION))
+
+# install-tool installs a tool as <path>-<version> and points <path> at it with a symlink, so the
+# installed version is known from the symlink alone (as in kubebuilder's go-install-tool) and
+# changing a version pin installs the new version. A version already in LOCALBIN is relinked
+# rather than reinstalled. Each tool is first put in a staging directory, <path>-<version>.download,
+# so a failed install leaves the previous version in place. The tool targets are phony so this
+# check runs on every invocation.
+# $(1) - binary path, e.g. $(LOCALBIN)/kustomize
+# $(2) - version
+# $(3) - shell command that puts the binary, named $(notdir $(1)), into the staging directory
+define install-tool
+@[ -f "$(1)-$(2)" ] || { \
+	set -e ;\
+	echo "Downloading $(notdir $(1)) $(2)..." ;\
+	rm -rf "$(1)-$(2).download" ;\
+	mkdir -p "$(1)-$(2).download" ;\
+	trap 'rm -rf "$(1)-$(2).download"' EXIT ;\
+	$(3) ;\
+	mv "$(1)-$(2).download/$(notdir $(1))" "$(1)-$(2)" ;\
+	echo "$(notdir $(1)) $(2) downloaded successfully." ;\
+} ;\
+[ "$$(readlink -- "$(1)" 2>/dev/null)" = "$(1)-$(2)" ] || ln -sf "$(1)-$(2)" "$(1)"
+endef
+
+# go-install-tool installs a Go package with install-tool.
+# $(1) - binary path, $(2) - package, $(3) - version, $(4) - optional extra environment
+go-install-tool = $(call install-tool,$(1),$(3),GOBIN="$(1)-$(3).download" GOFLAGS=-mod=mod $(4) go install $(2)@$(3))
+
+# download-tool installs a prebuilt binary from a URL with install-tool.
+# $(1) - binary path, $(2) - version, $(3) - download URL
+download-tool = $(call install-tool,$(1),$(2),curl -sSfLo "$(1)-$(2).download/$(notdir $(1))" "$(3)" ; chmod +x "$(1)-$(2).download/$(notdir $(1))")
+
+# gomodver prints the version of a module required in go.mod (or of its replacement).
+gomodver = $(shell go list -m -f '{{if .Replace}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}' $(1) 2>/dev/null)
+
+# Host platform, for downloading prebuilt tool binaries.
+HOST_OS = $(shell go env GOOS)
+HOST_ARCH = $(shell go env GOARCH)
 
 # Options for 'bundle-build'
 ifneq ($(origin CHANNELS), undefined)
@@ -452,36 +457,12 @@ bundle-clean:
 endif
 
 .PHONY: operator-sdk
-operator-sdk: $(OPERATOR_SDK) ## Download operator-sdk locally if necessary.
-$(OPERATOR_SDK): $(LOCALBIN)
-	@if test -x $(OPERATOR_SDK) && ! $(OPERATOR_SDK) version 2>/dev/null | grep -q "$(OPERATOR_SDK_VERSION)$$"; then \
-		echo "$(OPERATOR_SDK) version is not expected $(OPERATOR_SDK_VERSION). Removing it before installing."; \
-		rm -rf $(OPERATOR_SDK); \
-	fi
-	@if [ ! -f $(OPERATOR_SDK) ]; then \
-		set -e ;\
-		echo "Downloading operator-sdk $(OPERATOR_SDK_VERSION)..." ;\
-		OS=$$(go env GOOS) && ARCH=$$(go env GOARCH) && \
-		curl -sSLo $(OPERATOR_SDK) https://github.com/operator-framework/operator-sdk/releases/download/v$(OPERATOR_SDK_VERSION)/operator-sdk_$${OS}_$${ARCH} ;\
-		chmod +x $(OPERATOR_SDK) ;\
-		echo "operator-sdk downloaded successfully." ;\
-	fi
+operator-sdk: | $(LOCALBIN) ## Download operator-sdk locally if necessary.
+	$(call download-tool,$(OPERATOR_SDK),$(OPERATOR_SDK_VERSION),https://github.com/operator-framework/operator-sdk/releases/download/v$(OPERATOR_SDK_VERSION)/operator-sdk_$(HOST_OS)_$(HOST_ARCH))
 
 .PHONY: opm
-opm: $(OPM) ## Download opm locally if necessary.
-$(OPM): $(LOCALBIN)
-	@if test -x $(OPM) && ! $(OPM) version 2>/dev/null | grep -q "$(OPM_VERSION)$$"; then \
-		echo "$(OPM) version is not expected $(OPM_VERSION). Removing it before installing."; \
-		rm -rf $(OPM); \
-	fi
-	@if [ ! -f $(OPM) ]; then \
-		set -e ;\
-		echo "Downloading opm $(OPM_VERSION)..." ;\
-		OS=$$(go env GOOS) && ARCH=$$(go env GOARCH) && \
-		curl -sSLo $(OPM) https://github.com/operator-framework/operator-registry/releases/download/$(OPM_VERSION)/$${OS}-$${ARCH}-opm ;\
-		chmod +x $(OPM) ;\
-		echo "opm downloaded successfully." ;\
-	fi
+opm: | $(LOCALBIN) ## Download opm locally if necessary.
+	$(call download-tool,$(OPM),$(OPM_VERSION),https://github.com/operator-framework/operator-registry/releases/download/$(OPM_VERSION)/$(HOST_OS)-$(HOST_ARCH)-opm)
 
 .PHONY: catalog-build
 ifeq (true, $(OCP))
